@@ -1,44 +1,19 @@
-**English** | [中文](https://p3terx.com/archives/build-openwrt-with-github-actions.html)
+# OpenWrt firmware for the Lenovo Newifi Y1S
 
-# Actions-OpenWrt
+This project builds Lean's LEDE for the Lenovo Newifi Y1S. The device profile is `lenovo_newifi-y1s` on `ramips/mt7620` (MIPS, `mipsel_24kc`). The firmware includes the SSR Plus LuCI app, the Shadowsocks-libev and ShadowsocksR-libev clients, DNS2SOCKS, and simple-obfs. The default configuration uses iptables and opkg.
 
-[![LICENSE](https://img.shields.io/github/license/mashape/apistatus.svg?style=flat-square&label=LICENSE)](https://github.com/P3TERX/Actions-OpenWrt/blob/master/LICENSE)
-![GitHub Stars](https://img.shields.io/github/stars/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Stars&logo=github)
-![GitHub Forks](https://img.shields.io/github/forks/P3TERX/Actions-OpenWrt.svg?style=flat-square&label=Forks&logo=github)
+## Download the firmware
 
-A template for building OpenWrt with GitHub Actions
+For an OpenWrt sysupgrade, download the release asset ending in `-lenovo_newifi-y1s-squashfs-sysupgrade.bin`. The optional applications selected for this profile are already in the image. Each successful build also uploads an `OpenWrt_firmware_*` artifact to its workflow run. The project keeps the three most recent published releases. [GitHub Releases](https://github.com/insomniacdoll/actions-lenovo-y1s-lede/releases)
 
-## Usage
+## Build or customize
 
-- Click the [Use this template](https://github.com/P3TERX/Actions-OpenWrt/generate) button to create a new repository.
-- Generate `.config` files using [Lean's OpenWrt](https://github.com/coolsnowwolf/lede) source code. ( You can change it through environment variables in the workflow file. )
-- Push `.config` file to the GitHub repository.
-- Select `Build OpenWrt` on the Actions page.
-- Click the `Run workflow` button.
-- When the build is complete, click the `Artifacts` button in the upper right corner of the Actions page to download the binaries.
+The workflow is scheduled for Fridays at 08:00 UTC (16:00 in Shanghai). To start a build manually, open **Actions → Build OpenWrt → Run workflow** and select `main`. [Build workflow](https://github.com/insomniacdoll/actions-lenovo-y1s-lede/actions/workflows/build-openwrt.yml)
 
-## Tips
+- Edit [`.config`](.config) to change the applications and SSR Plus options built into the firmware. The upstream device recipe allows 16,064 KiB for the image.
+- Edit [`feeds.conf.default`](feeds.conf.default) to change package sources. Each build follows LEDE `master`, LuCI `openwrt-25.12`, and the SSR Plus project's `helloworld` feed on `master`.
+- Edit the [build workflow](.github/workflows/build-openwrt.yml) to change scheduling or publishing. CI checks the selected apps and clients after `make defconfig` and requires a nonempty Y1S sysupgrade image before publishing a release.
 
-- It may take a long time to create a `.config` file and build the OpenWrt firmware. Thus, before create repository to build your own firmware, you may check out if others have already built it which meet your needs by simply [search `Actions-Openwrt` in GitHub](https://github.com/search?q=Actions-openwrt).
-- Add some meta info of your built firmware (such as firmware architecture and installed packages) to your repository introduction, this will save others' time.
+## Credits and license
 
-## Credits
-
-- [Microsoft Azure](https://azure.microsoft.com)
-- [GitHub Actions](https://github.com/features/actions)
-- [OpenWrt](https://github.com/openwrt/openwrt)
-- [Lean's OpenWrt](https://github.com/coolsnowwolf/lede)
-- [tmate](https://github.com/tmate-io/tmate)
-- [mxschmitt/action-tmate](https://github.com/mxschmitt/action-tmate)
-- [csexton/debugger-action](https://github.com/csexton/debugger-action)
-- [Cowtransfer](https://cowtransfer.com)
-- [WeTransfer](https://wetransfer.com/)
-- [Mikubill/transfer](https://github.com/Mikubill/transfer)
-- [softprops/action-gh-release](https://github.com/softprops/action-gh-release)
-- [ActionsRML/delete-workflow-runs](https://github.com/ActionsRML/delete-workflow-runs)
-- [dev-drprasad/delete-older-releases](https://github.com/dev-drprasad/delete-older-releases)
-- [peter-evans/repository-dispatch](https://github.com/peter-evans/repository-dispatch)
-
-## License
-
-[MIT](https://github.com/P3TERX/Actions-OpenWrt/blob/main/LICENSE) © [**P3TERX**](https://p3terx.com)
+The firmware uses [Lean's LEDE](https://github.com/coolsnowwolf/lede) and [SSR Plus](https://github.com/fw876/helloworld). The build automation is based on P3TERX's Actions-OpenWrt template and is distributed under the MIT License. [Original template](https://github.com/P3TERX/Actions-OpenWrt) · [License](LICENSE)
