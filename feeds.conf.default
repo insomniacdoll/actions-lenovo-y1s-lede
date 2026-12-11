@@ -1,5 +1,5 @@
 src-git packages https://github.com/coolsnowwolf/packages.git;master
 src-git luci https://github.com/coolsnowwolf/luci.git;openwrt-25.12
-src-git routing https://github.com/coolsnowwolf/routing.git;master
+src-git routing https://github.com/coolsnowwolf/routing.git;main
 src-git helloworld https://github.com/fw876/helloworld.git;master
 src-git video https://github.com/coolsnowwolf/video.git;master
