@@ -10,4 +10,11 @@
 # Description: OpenWrt DIY script part 2 (After Update feeds)
 #
 
-# Use the upstream LAN defaults and ustream-ssl source checksum.
+set -eu
+
+# Restore the lightweight SS client in the dev feed before make defconfig.
+patch_file="$(cd "$(dirname "$0")" && pwd)/patches/ss-libev.patch"
+cd feeds/helloworld
+if ! git apply --directory=luci-app-ssr-plus --reverse --check "$patch_file" 2>/dev/null; then
+    git apply --directory=luci-app-ssr-plus "$patch_file"
+fi

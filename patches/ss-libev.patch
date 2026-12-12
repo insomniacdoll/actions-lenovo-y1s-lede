@@ -1,0 +1,361 @@
+--- a/Makefile
++++ b/Makefile
+@@ -20,4 +20,5 @@
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_NaiveProxy \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_NONE_Client \
++	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev_Client \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Rust_Client \
+ 	CONFIG_PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_NONE_Server \
+@@ -46,4 +47,6 @@
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_Kcptun:kcptun-client \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_NaiveProxy:naiveproxy \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev_Client:shadowsocks-libev-ss-local \
++	+PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev_Client:shadowsocks-libev-ss-redir \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Rust_Client:shadowsocks-rust-sslocal \
+ 	+PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Rust_Server:shadowsocks-rust-ssserver \
+@@ -99,4 +102,7 @@
+ 	bool "None"
+ 
++	config PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev_Client
++	bool "Shadowsocks Libev"
++
+ 	config PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Rust_Client
+ 	bool "Shadowsocks Rust"
+--- /dev/null
++++ b/luasrc/model/shadowsocksr/libev.lua
+@@ -0,0 +1,13 @@
++local fs = require "nixio.fs"
++
++-- Keep the editor and subscription parser in sync with shadowsocks-libev.
++return {
++	available = fs.access("/usr/bin/ss-redir", "x") and fs.access("/usr/bin/ss-local", "x"),
++	methods = {
++		"aes-256-gcm", "aes-128-gcm", "aes-192-gcm",
++		"chacha20-ietf-poly1305", "xchacha20-ietf-poly1305",
++		"aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
++		"aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
++		"chacha20", "chacha20-ietf", "salsa20"
++	}
++}
+--- a/luasrc/model/cbi/shadowsocksr/client-config.lua
++++ b/luasrc/model/cbi/shadowsocksr/client-config.lua
+@@ -196,4 +196,5 @@
+ end
+ 
++local libev = require "luci.model.shadowsocksr.libev"
+ local has_ss_rust = is_finded("sslocal") or is_finded("ssserver")
+ local has_mihomo = is_finded("mihomo")
+@@ -312,5 +313,9 @@
+ 		local escaped_sid = luci.util.shellquote(sid)
+ 
+-		if stype == "ss" or stype == "ss-libev" then
++		if stype == "ss" and libev.available and not has_mihomo then
++			uci:set("shadowsocksr", sid, "type", "ss-libev")
++			uci:save("shadowsocksr")
++			changed = true
++		elseif stype == "ss" or (stype == "ss-libev" and not libev.available) then
+ 			if has_mihomo then
+ 				luci.sys.call(string.format("uci set shadowsocksr.%s.type='ss'", escaped_sid))
+@@ -399,4 +404,7 @@
+ 	o:value("ss", translate("ShadowSocks"))
+ end
++if libev.available then
++	o:value("ss-libev", translate("Shadowsocks-libev"))
++end
+ if has_ss_rust then
+ 	o:value("ss-rust", translate("ShadowSocks-Rust"))
+@@ -495,4 +503,5 @@
+ o:depends("type", "ssr")
+ o:depends("type", "ss")
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o:depends("type", "trojan")
+@@ -521,4 +530,5 @@
+ o:depends("type", "ssr")
+ o:depends("type", "ss")
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o:depends("type", "trojan")
+@@ -564,4 +574,5 @@
+ o:depends("type", "ssr")
+ o:depends("type", "ss")
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o:depends("type", "trojan")
+@@ -653,5 +664,5 @@
+ 
+ o = s:option(ListValue, "encrypt_method_ss", translate("Encrypt Method"))
+-for _, v in ipairs(encrypt_methods_ss) do
++for _, v in ipairs(libev.available and libev.methods or encrypt_methods_ss) do
+ 	if v == "none" then
+ 	   o.default = "none"
+@@ -662,4 +673,5 @@
+ end
+ o.rmempty = true
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o:depends("type", "ss")
+@@ -681,4 +693,5 @@
+ o.rmempty = true
+ o:depends("type", "ss")
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o.default = "0"
+@@ -2042,4 +2055,5 @@
+ o:depends("type", "ssr")
+ o:depends("type", "ss")
++o:depends("type", "ss-libev")
+ o:depends("type", "ss-rust")
+ o:depends("type", "trojan")
+@@ -2058,4 +2072,5 @@
+ 	o.default = "0"
+ 	o:depends("type", "ssr")
++	o:depends("type", "ss-libev")
+ 	o:depends("type", "ss-rust")
+ 	o:depends("type", "ss")
+@@ -2065,4 +2080,5 @@
+ 	o.default = 4000
+ 	o:depends("type", "ssr")
++	o:depends("type", "ss-libev")
+ 	o:depends("type", "ss-rust")
+ 	o:depends("type", "ss")
+@@ -2071,4 +2087,5 @@
+ 	o.password = true
+ 	o:depends("type", "ssr")
++	o:depends("type", "ss-libev")
+ 	o:depends("type", "ss-rust")
+ 	o:depends("type", "ss")
+@@ -2077,4 +2094,5 @@
+ 	o.default = "--nocomp"
+ 	o:depends("type", "ssr")
++	o:depends("type", "ss-libev")
+ 	o:depends("type", "ss-rust")
+ 	o:depends("type", "ss")
+--- a/luasrc/controller/shadowsocksr.lua
++++ b/luasrc/controller/shadowsocksr.lua
+@@ -383,4 +383,6 @@
+ 	elseif stype == "ssr" then
+ 		backend = translate("ShadowsocksR")
++	elseif stype == "ss-libev" then
++		backend = translate("Shadowsocks-libev")
+ 	elseif stype == "ss-rust" then
+ 		if is_mihomo_running then
+--- a/luasrc/view/shadowsocksr/ssrurl.htm
++++ b/luasrc/view/shadowsocksr/ssrurl.htm
+@@ -3,4 +3,5 @@
+ local map = self.map
+ 
++local libev = require("luci.model.shadowsocksr.libev")
+ local has_ss_rust = luci.sys.exec('type -t -p sslocal 2>/dev/null || type -t -p ssserver 2>/dev/null') ~= ""
+ local has_mihomo = luci.sys.exec('type -t -p mihomo 2>/dev/null || { test -x /usr/libexec/mihomo && echo /usr/libexec/mihomo; }') ~= ""
+@@ -9,4 +10,5 @@
+ <script type="text/javascript">
+ //<![CDATA[
++let has_ss_libev = "<%=libev.available%>"
+ let has_ss_rust = "<%=has_ss_rust%>"
+ let has_mihomo = "<%=has_mihomo%>"
+@@ -478,5 +480,5 @@
+ 
+ 				function importAsNormalSS(ssNode) {
+-					document.getElementsByName('cbid.shadowsocksr.' + sid + '.type')[0].value = has_mihomo === "true" ? "ss" : "ss-rust";
++					document.getElementsByName('cbid.shadowsocksr.' + sid + '.type')[0].value = finalSSBackend;
+ 					document.getElementsByName('cbid.shadowsocksr.' + sid + '.type')[0].dispatchEvent(event);
+ 
+@@ -654,4 +656,5 @@
+ 				function preferredSSBackend() {
+ 					if (has_mihomo === "true") return "ss";
++					if (has_ss_libev === "true") return "ss-libev";
+ 					if (has_ss_rust === "true") return "ss-rust";
+ 					if (has_xray === "true") return "v2ray";
+@@ -672,4 +675,12 @@
+ 				} else {
+ 					finalSSBackend = preferredSSBackend();
++				}
++				if (finalSSBackend === "ss-libev") {
++					const methods = "<%=table.concat(libev.methods, ',')%>".split(",");
++					const pluginOK = !ssNode.plugin || ["none", "obfs-local"].includes(ssNode.plugin);
++					if (finalV2Ray || !methods.includes(ssNode.method) || !pluginOK) {
++						s.textContent = "<%:This node requires a transport, plugin or cipher unsupported by Shadowsocks-libev.%>";
++						return false;
++					}
+ 				}
+ 				if (finalSSBackend === null) {
+--- a/root/usr/share/shadowsocksr/subscribe.lua
++++ b/root/usr/share/shadowsocksr/subscribe.lua
+@@ -39,4 +39,5 @@
+ local target_subscribe_sid = tostring(arg and arg[1] or ""):gsub("^%s*(.-)%s*$", "%1")
+ 
++local libev = require "luci.model.shadowsocksr.libev"
+ local has_ss_rust = luci.sys.exec('type -t -p sslocal 2>/dev/null || type -t -p ssserver 2>/dev/null') ~= ""
+ local has_xray = luci.sys.exec('type -t -p xray 2>/dev/null') ~= ""
+@@ -57,5 +58,5 @@
+ 	if enable_mihomo ~= "1" then
+ 		-- 有其他核心可用，使用传统模式
+-		if has_xray or has_ss_rust then
++		if has_xray or has_ss_rust or libev.available then
+ 			return false
+ 		end
+@@ -73,4 +74,7 @@
+ 	if should_use_mihomo_mode() and has_mihomo then
+ 		return "ss"
++	end
++	if libev.available then
++		return "ss-libev"
+ 	end
+ 	if has_ss_rust then
+@@ -118,4 +122,8 @@
+ 	"chacha20-ietf" ]]--
+ }
++
++if preferred_ss_backend() == "ss-libev" then
++	encrypt_methods_ss = libev.methods
++end
+ 
+ -- 分割字符串
+@@ -1278,4 +1286,9 @@
+ 
+ 		local selected_ss_backend = preferred_ss_backend()
++		if selected_ss_backend == "ss-libev" and
++			((params.security and params.security ~= "none") or
++			 (params.type and params.type ~= "tcp" and params.type ~= "raw")) then
++			return nil
++		end
+ 		local xray_ss_mode = (selected_ss_backend == "v2ray")
+ 
+@@ -1434,5 +1447,4 @@
+ 				-- 旧格式：base64(method:pass)@host:port
+ 				old_base64, host_port = find_index:match("^([^@]+)@(.-)$")
+-				log("SS 节点旧格式解析:", old_base64)
+ 				if not old_base64 or not host_port then
+ 					log("SS 节点旧格式解析失败:", find_index)
+@@ -1647,5 +1659,5 @@
+ 		result.server_port = content.port
+ 		result.password = content.password
+-		result.encrypt_method_ss = content.method
++		result.encrypt_method_ss = content.encryption or content.method
+ 		result.plugin_opts = content.plugin_options
+ 		local raw_alias = "[" .. content.airport .. "] " .. content.remarks
+@@ -1657,5 +1669,5 @@
+ 			result.plugin = content.plugin
+ 		end
+-		if not checkTabValue(encrypt_methods_ss)[content.encryption] then
++		if not checkTabValue(encrypt_methods_ss)[result.encrypt_method_ss] then
+ 			result.server = nil
+ 		end
+@@ -2068,4 +2080,9 @@
+ 	end
+ 
++	if result.type == "ss-libev" and result.plugin and result.plugin ~= "" and result.plugin ~= "none" then
++		if result.plugin == "simple-obfs" then result.plugin = "obfs-local" end
++		if result.plugin ~= "obfs-local" then return nil end
++		result.enable_plugin = 1
++	end
+ 	if not result.type or result.type == "" or result.type == "0" then
+ 		return nil
+@@ -2552,5 +2569,5 @@
+ 	end
+ 	if section.type == "ss" or section.type == "ss-libev" then
+-		return "ss"
++		return section.type
+ 	end
+ 	if section.type == "ss-rust" then
+--- a/root/usr/share/shadowsocksr/gen_config.lua
++++ b/root/usr/share/shadowsocksr/gen_config.lua
+@@ -81,5 +81,6 @@
+ local effective_node_local_port = tonumber(server.local_port) or tonumber(default_node_local_port) or 1234
+ 
+-if server.type == "ss-rust" then
++local is_libev = server.type == "ss-libev"
++if is_libev or server.type == "ss-rust" then
+ 	server.type = "ss"
+ end
+@@ -1413,5 +1414,5 @@
+ 	local switch = {
+ 		ss = function()
+-			ss.protocol = socks_port
++			if not is_libev then ss.protocol = socks_port end
+ 			if server.enable_plugin == "1" and server.plugin and server.plugin ~= "none" then
+ 				if server.plugin == "custom" then
+--- a/root/etc/init.d/shadowsocksr
++++ b/root/etc/init.d/shadowsocksr
+@@ -1265,7 +1265,13 @@
+ 		v2ray_protocol="$(uci_get_by_name "$section" v2ray_protocol)"
+ 
++		if [ "$type" = "ss-libev" ] && is_finded ss-redir && is_finded ss-local; then
++			return 0
++		fi
+ 		if [ "$type" = "ss" ] || [ "$type" = "ss-libev" ]; then
+ 			if [ -n "$(first_type mihomo)" ]; then
+ 				uci -q set "$NAME.$section.type=ss"
++				changed=1
++			elif is_finded ss-redir && is_finded ss-local; then
++				uci -q set "$NAME.$section.type=ss-libev"
+ 				changed=1
+ 			elif [ -n "$(first_type sslocal)" ]; then
+@@ -1820,5 +1826,5 @@
+ 	threads=$(get_configured_threads)
+ 	type=$udp_relay_server_type
+-	if [ "$udp_relay_server_type" = "ss-rust" ]; then
++	if [ "$udp_relay_server_type" = "ss-rust" ] || [ "$udp_relay_server_type" = "ss-libev" ]; then
+ 		type="ss"
+ 	fi
+@@ -1836,5 +1842,5 @@
+ 		else
+ 			gen_config_file "$UDP_RELAY_SERVER" "$type" 2 "$tmp_udp_port"
+-			if [ "$udp_relay_server_type" = "ssr" ]; then
++			if [ "$udp_relay_server_type" = "ssr" ] || [ "$udp_relay_server_type" = "ss-libev" ]; then
+ 				ss_program="$(first_type "${type}-redir")"
+ 			elif [ "$udp_relay_server_type" = "ss-rust" ] || [ "$udp_relay_server_type" = "ss" ]; then
+@@ -1847,5 +1853,5 @@
+ 			fi
+ 			ln_start_bin "$ss_program" "${type}-redir" -c "$udp_config_file"
+-			if [ "$udp_relay_server_type" = "ssr" ] || [ "$udp_relay_server_type" = "ss" ]; then
++			if [ "$udp_relay_server_type" = "ssr" ] || [ "$udp_relay_server_type" = "ss-libev" ]; then
+ 				echolog "UDP TPROXY Relay:$(get_name "$type") Started!"
+ 			elif [ "$udp_relay_server_type" = "ss-rust" ]; then
+@@ -1971,10 +1977,10 @@
+ 	probe_instance_key="$(printf '%s' "${SSR_SWITCH_PROBE_INSTANCE_KEY:-}" | tr -cd '0-9A-Za-z._-')"
+ 	type=$local_server_type
+-	if [ "$local_server_type" = "ss-rust" ]; then
++	if [ "$local_server_type" = "ss-rust" ] || [ "$local_server_type" = "ss-libev" ]; then
+ 		type="ss"
+ 	fi
+ 	case "$type" in
+ 	ss | ssr)
+-		if [ "$local_server_type" = "ssr" ]; then
++		if [ "$local_server_type" = "ssr" ] || [ "$local_server_type" = "ss-libev" ]; then
+ 			gen_config_file "$LOCAL_SERVER" "$type" 4 "$local_port"
+ 			ss_program="$(first_type "${type}-local")"
+@@ -2288,5 +2294,5 @@
+ 
+ 	case "$type" in
+-	ss|ssr|hysteria2)
++	ss|ss-libev|ssr|hysteria2)
+ 		echo "native"
+ 		;;
+@@ -2397,9 +2403,9 @@
+ 	tcp_port=$(get_default_node_local_port)
+ 	type=$global_server_type
+-	[ "$global_server_type" = "ss-rust" ] && type="ss"
++	if [ "$global_server_type" = "ss-rust" ] || [ "$global_server_type" = "ss-libev" ]; then type="ss"; fi
+ 
+ 	case "$type" in
+ 	ss | ssr)
+-		if [ "$global_server_type" = "ssr" ]; then
++		if [ "$global_server_type" = "ssr" ] || [ "$global_server_type" = "ss-libev" ]; then
+ 			gen_config_file "$GLOBAL_SERVER" "$type" 1 "$tcp_port"
+ 			ss_program="$(first_type "${type}-redir")"
+--- a/root/etc/uci-defaults/luci-ssr-plus
++++ b/root/etc/uci-defaults/luci-ssr-plus
+@@ -104,4 +104,11 @@
+ 	    case "$node_type" in
+ 	        ss|ss-libev)
++	            if [ -x /usr/bin/ss-redir ] && [ -x /usr/bin/ss-local ]; then
++	                [ "$node_type" = "ss-libev" ] && continue
++	                if [ -z "$mihomo_bin" ]; then
++	                    uci -q set shadowsocksr.${section}.type='ss-libev'
++	                    continue
++	                fi
++	            fi
+ 	            if [ -n "$mihomo_bin" ]; then
+ 	                uci -q set shadowsocksr.${section}.type='ss'

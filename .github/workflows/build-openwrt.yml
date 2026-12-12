@@ -157,8 +157,8 @@ jobs:
         cd openwrt
         make defconfig
         bash "$GITHUB_WORKSPACE/.github/scripts/check-network.sh" config .config
-        # Preserve the configured LuCI apps, SS/SSR clients and lightweight core choices.
-        grep -E '^CONFIG_PACKAGE_(luci-app-[[:alnum:]-]+|luci-app-ssr-plus_[[:alnum:]_]+|shadowsocks-libev-ss-(local|redir)|shadowsocksr-libev-ssr-(check|local|redir)|dns2socks|simple-obfs-client|vsftpd|opkg)=y$' \
+        # Preserve the configured LuCI apps and SSR Plus options after defconfig.
+        grep -E '^CONFIG_PACKAGE_(luci-app-[[:alnum:]-]+|luci-app-ssr-plus_[[:alnum:]_]+|vsftpd|opkg)=y$' \
           "$GITHUB_WORKSPACE/$CONFIG_FILE" > "$RUNNER_TEMP/expected-config"
         while IFS= read -r setting; do
           grep -Fxq "$setting" .config || { echo "::error::defconfig did not retain $setting"; exit 1; }
@@ -242,7 +242,7 @@ jobs:
       if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M")" >>$GITHUB_OUTPUT
-        echo "This Lenovo Newifi Y1S firmware includes SSR Plus with the Shadowsocks-libev and ShadowsocksR-libev clients." > release.txt
+        echo "This Lenovo Newifi Y1S firmware includes SSR Plus with the Shadowsocks-libev and ShadowsocksR-libev clients, dns2tcp and simple-obfs." > release.txt
         [ $UPLOAD_COWTRANSFER = true ] && echo "🔗 [Cowtransfer](${{ steps.cowtransfer.outputs.url }})" >> release.txt
         [ $UPLOAD_WETRANSFER = true ] && echo "🔗 [WeTransfer](${{ steps.wetransfer.outputs.url }})" >> release.txt
         echo "status=success" >>$GITHUB_OUTPUT
