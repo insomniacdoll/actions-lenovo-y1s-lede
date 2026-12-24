@@ -1,21 +1,30 @@
-# OpenWrt firmware for the Lenovo Newifi Y1S
+# LEDE for Lenovo Newifi Y1S
 
-This project builds Lean's LEDE for the Lenovo Newifi Y1S. The device profile is `lenovo_newifi-y1s` on `ramips/mt7620` (MIPS, `mipsel_24kc`). The firmware includes the SSR Plus LuCI app, the Shadowsocks-libev and ShadowsocksR-libev clients, dns2tcp, and simple-obfs. The firmware uses firewall4 and nftables for SSR Plus transparent proxying and UPnP. dnsmasq-full supports both nftset and ipset. The package manager is opkg.
+GitHub Actions builds [Lean's LEDE](https://github.com/coolsnowwolf/lede) from `master` every Friday at 08:00 UTC (16:00 in Shanghai). The Y1S uses the `lenovo_newifi-y1s` profile on `ramips/mt7620` with the `mipsel_24kc` package architecture.
 
-## Download the firmware
+## Build outputs
 
-For an OpenWrt sysupgrade, download the release asset ending in `-lenovo_newifi-y1s-squashfs-sysupgrade.bin`. The optional applications selected for this profile are already in the image. Each successful build also uploads an `OpenWrt_firmware_*` artifact to its workflow run. The project keeps the three most recent published releases. [GitHub Releases](https://github.com/insomniacdoll/actions-lenovo-y1s-lede/releases)
+The workflow keeps the three latest [GitHub Releases](https://github.com/insomniacdoll/actions-lenovo-y1s-lede/releases). Each run also uploads an `OpenWrt_firmware_*` artifact to **Actions**. The selected apps are built into the image.
 
-## Build or customize
+| File | Purpose |
+| --- | --- |
+| `*-lenovo_newifi-y1s-squashfs-sysupgrade.bin` | Upgrade a compatible OpenWrt installation on the Y1S. |
+| `config.full` | Resolved build settings. |
+| `*.manifest` | Packages included in the firmware. |
 
-The workflow is scheduled for Fridays at 08:00 UTC (16:00 in Shanghai). To start a build manually, open **Actions → Build OpenWrt → Run workflow** and select `main`. [Build workflow](https://github.com/insomniacdoll/actions-lenovo-y1s-lede/actions/workflows/build-openwrt.yml)
+## Copy and customize
 
-- Edit [`.config`](.config) to change the applications and SSR Plus options built into the firmware. The upstream device recipe allows 16,064 KiB for the image.
-- Edit [`feeds.conf.default`](feeds.conf.default) to change package sources. Each build follows LEDE `master`, LuCI `openwrt-25.12`, and the SSR Plus project's `helloworld` feed on `dev`.
-- [`diy-part2.sh`](diy-part2.sh) applies the [Libev client patch](patches/ss-libev.patch) before `make defconfig`. It restores the `ss-libev` node type, link and subscription imports, and the `ss-local` and `ss-redir` launch paths. Use a compatible cipher such as `aes-256-gcm` or `chacha20-ietf-poly1305`. SS 2022 requires a different client. The bundled plugin is simple-obfs.
-- The patch was tested against [helloworld 8285189](https://github.com/fw876/helloworld/commit/82851899f9f67e565bac86017b6ca4b3fcaebeef). If the upstream `dev` branch changes incompatibly, the build stops at the patch step. Review the upstream changes and refresh the patch before rebuilding.
-- Edit the [build workflow](.github/workflows/build-openwrt.yml) to change scheduling or publishing. CI checks the selected apps, clients and firewall settings after `make defconfig`. It verifies the network packages in the Y1S manifest and requires a nonempty sysupgrade image before publishing. Each release includes the resolved `config.full`.
+1. Fork the repository or copy all files, including `.config`, `.github/` and `patches/`. Enable GitHub Actions.
+2. Edit [`.config`](.config) to select built-in packages. Keep the image within the 16,064 KiB device limit and review the [network package checks](.github/scripts/check-network.sh).
+3. Adjust the [package feeds](feeds.conf.default) or [build schedule](.github/workflows/build-openwrt.yml). [`diy-part2.sh`](diy-part2.sh) applies the [Libev client patch](patches/ss-libev.patch) to the `helloworld` feed. If the `dev` branch changes, check that the patch still applies.
+4. Commit your changes to the default branch. Select **Actions → Build OpenWrt → Run workflow**.
 
-## Credits and license
+## Main packages
 
-The firmware uses [Lean's LEDE](https://github.com/coolsnowwolf/lede) and [SSR Plus](https://github.com/fw876/helloworld). The build automation is based on P3TERX's Actions-OpenWrt template and is distributed under the MIT License. [Original template](https://github.com/P3TERX/Actions-OpenWrt) · [License](LICENSE)
+- **Administration** — LuCI with Simplified Chinese translations, Bootstrap, file transfer, scheduled reboots and Wake-on-LAN.
+- **Networking** — firewall4, nftables, dnsmasq-full, DDNS, UPnP, nlbwmon and vsftpd.
+- **Proxies** — [SSR Plus](https://github.com/fw876/helloworld) with the Shadowsocks-libev and ShadowsocksR-libev clients, dns2tcp and simple-obfs.
+
+## Licence
+
+The build scripts are based on [P3TERX/Actions-OpenWrt](https://github.com/P3TERX/Actions-OpenWrt) and use the [MIT Licence](LICENSE). LEDE and its packages retain their respective licences.
